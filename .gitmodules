@@ -1,0 +1,3 @@
+[submodule "nichesite-studio"]
+	path = nichesite-studio
+	url = https://github.com/faath/nichesite-studio.git
