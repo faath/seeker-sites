@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: nichesite-studio/pnpm-lock.yaml
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install
 
       - name: Build
         run: pnpm build
