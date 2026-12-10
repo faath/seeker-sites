@@ -1,0 +1,169 @@
+name: CI - Monorepo
+
+on:
+  push:
+    branches: [main, develop]
+    paths-ignore:
+      - 'nichesite-studio/**'
+      - '.github/workflows/studio-ci.yml'
+  pull_request:
+    branches: [main, develop]
+    paths-ignore:
+      - 'nichesite-studio/**'
+      - '.github/workflows/studio-ci.yml'
+
+env:
+  NODE_VERSION: '20'
+  PNPM_VERSION: '9'
+
+jobs:
+  lint-and-typecheck:
+    name: Lint & TypeCheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint all workspaces
+        run: pnpm lint
+
+      - name: TypeCheck all workspaces
+        run: pnpm exec tsc --noEmit --project apps/api/tsconfig.json && pnpm exec tsc --noEmit --project apps/web/tsconfig.json
+
+  test-api:
+    name: Test API
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: seeker
+          POSTGRES_PASSWORD: seeker123
+          POSTGRES_DB: seeker_sites
+        ports: 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U seeker -d seeker_sites"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @seeker-sites/api db:generate
+        env:
+          DATABASE_URL: postgresql://seeker:seeker123@localhost:5432/seeker_sites
+
+      - name: Run database migrations
+        run: pnpm --filter @seeker-sites/api db:push
+        env:
+          DATABASE_URL: postgresql://seeker:seeker123@localhost:5432/seeker_sites
+
+      - name: Run API tests
+        run: pnpm --filter @seeker-sites/api test
+        env:
+          DATABASE_URL: postgresql://seeker:seeker123@localhost:5432/seeker_sites
+          JWT_SECRET: test-secret-min-32-characters-long
+          JWT_REFRESH_SECRET: test-refresh-secret-min-32-chars
+          USE_MOCKS: true
+
+  test-web:
+    name: Test Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web
+        run: pnpm --filter @seeker-sites/web build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3333
+
+  build-all:
+    name: Build All
+    runs-on: ubuntu-latest
+    needs: [lint-and-typecheck, test-api, test-web]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build all workspaces
+        run: pnpm build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: |
+            apps/web/.next
+            apps/api/dist
+          retention-days: 1

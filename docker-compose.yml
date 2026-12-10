@@ -31,6 +31,63 @@ services:
       timeout: 5s
       retries: 5
 
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: seeker-sites-api
+    environment:
+      - DATABASE_URL=postgresql://seeker:seeker123@postgres:5432/seeker_sites
+      - JWT_SECRET=${JWT_SECRET:-seu-jwt-secret-super-seguro-aqui-min-32-chars}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-seu-refresh-secret-diferente-do-jwt-min-32-chars}
+      - PORT=3333
+      - NODE_ENV=development
+      - CORS_ORIGIN=http://localhost:3000
+      - FRONTEND_URL=http://localhost:3000
+      - SITE_BASE_DOMAIN=seekersites.app
+      - USE_MOCKS=true
+    ports:
+      - "3333:3333"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./apps/api:/app
+      - /app/node_modules
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: seeker-sites-web
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:3333
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      - /app/.next
+
+  studio:
+    build:
+      context: ./nichesite-studio
+      dockerfile: Dockerfile
+    container_name: nichesite-studio
+    environment:
+      - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+      - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+      - VITE_ENGINE_URL=http://localhost:3001
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./nichesite-studio:/app
+      - /app/node_modules
+
 volumes:
   postgres_data:
   redis_data:

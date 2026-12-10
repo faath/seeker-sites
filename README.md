@@ -139,7 +139,7 @@ Inclui:
 ```
 seeker-sites/
 ├── apps/
-│   ├── web/                 # Next.js Frontend
+│   ├── web/                 # Next.js Frontend (Seeker Sites SaaS)
 │   │   ├── src/
 │   │   │   ├── app/         # App Router pages
 │   │   │   │   ├── (auth)/  # Login, cadastro, recuperação
@@ -159,6 +159,13 @@ seeker-sites/
 │       └── prisma/
 │           ├── schema.prisma
 │           └── seed.ts
+│
+├── nichesite-studio/        # Submódulo: FluxoZap - Builder de Fluxos WhatsApp (TanStack Start)
+│   ├── src/
+│   │   ├── components/flow/ # Canvas, Nodes, Sidebar, Simulator
+│   │   ├── lib/             # flows, evolution, engine, supabase
+│   │   └── routes/          # App routes (editor, auth, connect)
+│   └── supabase/migrations/ # Schema SQL (flows, connections)
 │
 └── packages/
     └── shared/              # Tipos, schemas, constantes compartilhados
@@ -249,6 +256,49 @@ pnpm type-check       # TypeScript check
 ## 📄 Licença
 
 MIT License - veja [LICENSE](LICENSE) para detalhes.
+
+## 🤖 nichesite-studio (FluxoZap) - Builder de Fluxos WhatsApp
+
+O submódulo `nichesite-studio` é o **FluxoZap**: um editor visual de fluxos de conversa para WhatsApp (Evolution API + Supabase).
+
+### Funcionalidades
+- **Canvas visual** drag-and-drop para montar fluxos
+- **7 tipos de nós**: Gatilho, Pergunta, Mensagem, Botões, Atraso, Agendamento, Atendente
+- **9 templates prontos**: Atendimento 24h, Recuperação de vendas, Agendamento, Cabeleireira, Barbeiro, Consulta, FAQ, Pesquisa, Blank
+- **Simulador integrado** para testar fluxos no navegador
+- **Validação em tempo real** (erros/avisos)
+- **Auto-layout** e undo/redo
+- **Deploy no Lovable** para preview instantâneo
+
+### Stack
+- TanStack Start (React 19) + TypeScript
+- Tailwind CSS + Radix UI
+- Supabase (Auth + Database + RLS)
+- Evolution API (WhatsApp Baileys)
+
+### Configuração
+```bash
+cd nichesite-studio
+cp .env.example .env.local
+# Preencha VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_ENGINE_URL
+pnpm install
+pnpm dev  # http://localhost:5173
+```
+
+### Deploy no Lovable
+Conectado ao [Lovable](https://lovable.dev) - pushes na branch `main` sincronizam automaticamente.
+
+### Submódulo Git
+```bash
+# Clonar com submódulo
+git clone --recurse-submodules https://github.com/faath/seeker-sites.git
+
+# Ou inicializar depois
+git submodule update --init --recursive
+
+# Atualizar submódulo
+git submodule update --remote nichesite-studio
+```
 
 ## 🤝 Contribuindo
 
