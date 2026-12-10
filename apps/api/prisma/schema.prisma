@@ -1,0 +1,353 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id                String   @id @default(uuid())
+  nome              String   @db.VarChar(100)
+  email             String   @unique @db.VarChar(255)
+  senhaHash         String   @db.VarChar(255)
+  whatsapp          String   @db.VarChar(20)
+  foto              String?  @db.Text
+  cidade            String?  @db.VarChar(100)
+  estado            String?  @db.VarChar(2)
+  precoPadraoOferta Decimal  @default(250.00) @db.Decimal(10, 2)
+  metaMensal        Decimal  @default(2000.00) @db.Decimal(10, 2)
+  plano             Plano    @default(FREE)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  leads             Lead[]
+  sitesGerados      SiteGerado[]
+  mensagens         Mensagem[]
+  vendas            Venda[]
+  modelosMensagem   ModeloMensagem[]
+  notificacoes      Notificacao[]
+  configuracoes     ConfiguracoesUsuario?
+
+  @@index([email])
+  @@map("usuarios")
+}
+
+model Lead {
+  id                    String       @id @default(uuid())
+  usuarioId             String
+  nomeEmpresa           String       @db.VarChar(200)
+  segmento              String       @db.VarChar(100)
+  rua                   String       @db.VarChar(200)
+  numero                String?      @db.VarChar(20)
+  complemento           String?      @db.VarChar(100)
+  bairro                String       @db.VarChar(100)
+  cidade                String       @db.VarChar(100)
+  estado                String       @db.VarChar(2)
+  cep                   String?      @db.VarChar(10)
+  lat                   Float?
+  lng                   Float?
+  telefone              String       @db.VarChar(20)
+  whatsapp              String?      @db.VarChar(20)
+  email                 String?      @db.VarChar(255)
+  instagram             String?      @db.Text
+  notaGoogle            Float?
+  numeroAvaliacoes      Int          @default(0)
+  temSite               Boolean      @default(false)
+  urlSiteAtual          String?      @db.Text
+  status                LeadStatus   @default(NOVO)
+  valorOferta           Decimal?     @db.Decimal(10, 2)
+  dataPrimeiraAbordagem DateTime?
+  dataUltimoContato     DateTime?
+  anotacoes             String?      @db.Text
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+
+  usuario               Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  siteGerado            SiteGerado?
+  mensagens             Mensagem[]
+  vendas                Venda[]
+  avaliacoes            AvaliacaoImportada[]
+  posts                 PostImportado[]
+  historico             HistoricoLead[]
+
+  @@unique([usuarioId, telefone])
+  @@unique([usuarioId, nomeEmpresa, cidade])
+  @@index([usuarioId, status])
+  @@index([usuarioId, segmento])
+  @@index([usuarioId, cidade])
+  @@map("leads")
+}
+
+model SiteGerado {
+  id              String      @id @default(uuid())
+  leadId          String      @unique
+  slug            String      @unique @db.VarChar(100)
+  titulo          String      @db.VarChar(100)
+  descricao       String?     @db.VarChar(300)
+  secoesAtivas    String[]    @default(["header", "hero", "sobre", "servicos", "galeria", "avaliacoes", "contato", "footer"])
+  corPrimary      String      @db.VarChar(7)
+  corSecondary    String      @db.VarChar(7)
+  corAccent       String      @db.VarChar(7)
+  status          SiteStatus  @default(RASCUNHO)
+  dataGeracao     DateTime    @default(now())
+  dataPublicacao  DateTime?
+
+  lead            Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  fotos           SiteFoto[]
+  secoesConteudo  SiteSecaoConteudo[]
+
+  @@index([slug])
+  @@map("sites_gerados")
+}
+
+model SiteFoto {
+  id            String      @id @default(uuid())
+  siteGeradoId  String
+  url           String      @db.Text
+  secao         SiteSecao
+  legenda       String?
+  ordem         Int         @default(0)
+  createdAt     DateTime    @default(now())
+
+  siteGerado    SiteGerado  @relation(fields: [siteGeradoId], references: [id], onDelete: Cascade)
+
+  @@index([siteGeradoId, secao])
+  @@map("site_fotos")
+}
+
+model SiteSecaoConteudo {
+  id            String      @id @default(uuid())
+  siteGeradoId  String
+  secao         SiteSecao
+  conteudo      Json
+  ativo         Boolean     @default(true)
+  updatedAt     DateTime    @updatedAt
+
+  siteGerado    SiteGerado  @relation(fields: [siteGeradoId], references: [id], onDelete: Cascade)
+
+  @@unique([siteGeradoId, secao])
+  @@map("site_secoes_conteudo")
+}
+
+model Mensagem {
+  id            String           @id @default(uuid())
+  leadId        String
+  usuarioId     String
+  tipo          MensagemTipo
+  conteudo      String           @db.Text
+  tom           MensagemTom
+  dataGeracao   DateTime         @default(now())
+  dataEnvio     DateTime?
+
+  lead          Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  usuario       Usuario          @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@index([usuarioId, dataGeracao])
+  @@map("mensagens")
+}
+
+model Venda {
+  id                String            @id @default(uuid())
+  leadId            String            @unique
+  usuarioId         String
+  valor             Decimal           @db.Decimal(10, 2)
+  dataFechamento    DateTime          @default(now())
+  formaPagamento    FormaPagamento
+  statusPagamento   PagamentoStatus   @default(A_RECEBER)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  lead              Lead              @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  usuario           Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, dataFechamento])
+  @@index([statusPagamento])
+  @@map("vendas")
+}
+
+model AvaliacaoImportada {
+  id            String      @id @default(uuid())
+  leadId        String
+  autor         String      @db.VarChar(200)
+  fotoAutor     String?     @db.Text
+  texto         String      @db.Text
+  estrelas      Int
+  dataAvaliacao DateTime
+  origem        String      @default("google_maps")
+  createdAt     DateTime    @default(now())
+
+  lead          Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@map("avaliacoes_importadas")
+}
+
+model PostImportado {
+  id            String      @id @default(uuid())
+  leadId        String
+  tipo          PostTipo
+  urlMidia      String      @db.Text
+  legenda       String?     @db.Text
+  dataPost      DateTime
+  origem        String      @default("instagram")
+  createdAt     DateTime    @default(now())
+
+  lead          Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@map("posts_importados")
+}
+
+model HistoricoLead {
+  id            String      @id @default(uuid())
+  leadId        String
+  acao          String      @db.VarChar(50)
+  descricao     String      @db.Text
+  dadosAnteriores Json?
+  dadosNovos      Json?
+  createdAt     DateTime    @default(now())
+
+  lead          Lead        @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@map("historico_leads")
+}
+
+model ModeloMensagem {
+  id            String          @id @default(uuid())
+  usuarioId     String
+  nome          String          @db.VarChar(100)
+  conteudo      String          @db.Text
+  tom           MensagemTom
+  variaveis     String[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  usuario       Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@map("modelos_mensagem")
+}
+
+model Notificacao {
+  id            String          @id @default(uuid())
+  usuarioId     String
+  tipo          NotificacaoTipo
+  titulo        String          @db.VarChar(200)
+  mensagem      String          @db.Text
+  lida          Boolean         @default(false)
+  link          String?         @db.Text
+  dataCriacao   DateTime        @default(now())
+
+  usuario       Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId, lida])
+  @@index([usuarioId, dataCriacao])
+  @@map("notificacoes")
+}
+
+model ConfiguracoesUsuario {
+  id                    String   @id @default(uuid())
+  usuarioId             String   @unique
+  precoPadraoOferta     Decimal  @default(250.00) @db.Decimal(10, 2)
+  tomPadraoMensagem     MensagemTom @default(AMIGAVEL)
+  metaMensal            Decimal  @default(2000.00) @db.Decimal(10, 2)
+  emailResumoSemanal    Boolean  @default(true)
+  pushFollowup          Boolean  @default(true)
+  pushMetaAtingida      Boolean  @default(true)
+  googleConectado       Boolean  @default(false)
+  googleEmail           String?  @db.VarChar(255)
+  instagramConectado    Boolean  @default(false)
+  instagramUsername     String?  @db.VarChar(100)
+  updatedAt             DateTime @updatedAt
+
+  usuario               Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@map("configuracoes_usuario")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  usuarioId String
+  token     String   @unique @db.Text
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@index([usuarioId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+enum Plano {
+  FREE
+  PRO
+  AGENCY
+}
+
+enum LeadStatus {
+  NOVO
+  SITE_GERADO
+  CONTACTADO
+  NEGOCIACAO
+  FECHADO
+  PERDIDO
+}
+
+enum SiteStatus {
+  RASCUNHO
+  PUBLICADO
+  DESATIVADO
+}
+
+enum SiteSecao {
+  HEADER
+  HERO
+  SOBRE
+  SERVICOS
+  GALERIA
+  AVALIACOES
+  CONTATO
+  FOOTER
+}
+
+enum MensagemTipo {
+  ABORDAGEM
+  FOLLOWUP
+}
+
+enum MensagemTom {
+  AMIGAVEL
+  DIRETO
+  FORMAL
+}
+
+enum FormaPagamento {
+  PIX
+  DINHEIRO
+  CARTAO
+  BOLETO
+  OUTRO
+}
+
+enum PagamentoStatus {
+  A_RECEBER
+  RECEBIDO
+}
+
+enum PostTipo {
+  FOTO
+  VIDEO
+  CAROUSEL
+}
+
+enum NotificacaoTipo {
+  FOLLOWUP
+  META_ATINGIDA
+  RESUMO_SEMANAL
+  SISTEMA
+}
